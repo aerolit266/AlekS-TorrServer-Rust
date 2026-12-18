@@ -1,0 +1,64 @@
+name: Publish verified R1.28 artifacts
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-r128.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify source and build receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat VERSION)" = 0.1.0-r1.28
+          git diff --exit-code b110dc0bedd7a4115b89adcf955a805fdcb70560 HEAD -- . ':(exclude)Dockerfile' ':(exclude).github/workflows/publish-r128.yml'
+          for run in 50326529442 50327617958; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha > "/tmp/run-$run"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | [.name,.conclusion] | @tsv' > "/tmp/jobs-$run"
+          done
+          test "$(cat /tmp/run-50326529442)" = b110dc0bedd7a4115b89adcf955a805fdcb70560
+          test "$(cat /tmp/run-50327617958)" = 70fc9a2220d914169352364a1641961cd4ff0c23
+          grep -E '^native .*macos-arm64.*[[:space:]]success$' /tmp/jobs-50326529442
+          grep -E '^container[[:space:]]success$' /tmp/jobs-50327617958
+          grep -E '^openwrt[[:space:]]success$' /tmp/jobs-50327617958
+          grep -E '^webos[[:space:]]success$' /tmp/jobs-50327617958
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('/tmp/jobs-50327617958').read_text().splitlines()
+          required = ['linux-amd64','linux-arm64','windows-amd64','windows-386','windows-arm64','macos-amd64','linux-musl-amd64','linux-musl-arm64']
+          for label in required:
+              assert any(label + (', .exe)' if label.startswith('windows') else ')') in line and line.endswith('\tsuccess') for line in lines), label
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50327617958
+          pattern: binary-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50326529442
+          name: binary-macos-arm64
+          path: release
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$(find release -iname '*macos-arm64*' -print -quit)"
+          test -n "$(find release -name '*.ipk' -print -quit)"
+          tag="v$(cat VERSION)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists"; exit 0
+          fi
+          gh release create "$tag" release/* --target "$GITHUB_SHA" --prerelease --title "AlekS TorrServer $tag" --notes "Experimental multi-platform builds. The webOS IPK is a remote launcher. See PLATFORMS.md for compatibility and limitations."

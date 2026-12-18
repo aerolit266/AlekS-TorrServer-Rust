@@ -1,6 +1,6 @@
 [package]
 name = "aleks-torrserver-rs"
-version = "0.1.0"
+version = "0.1.0-r1.28"
 edition = "2024"
 rust-version = "1.88"
 description = "Independent Rust torrent-streaming server prototype with TorrServer API compatibility goals"

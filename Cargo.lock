@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "aleks-torrserver-rs"
-version = "0.1.0"
+version = "0.1.0-r1.28"
 dependencies = [
  "anyhow",
  "axum",

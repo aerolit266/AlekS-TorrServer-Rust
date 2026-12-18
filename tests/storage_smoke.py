@@ -33,6 +33,9 @@ def main():
                     time.sleep(0.1)
             else:
                 raise RuntimeError("server did not start")
+            with urllib.request.urlopen(base + "/tv", timeout=2) as response:
+                page = response.read().decode("utf-8")
+                assert "AlekS TorrServer" in page and "/torrents" in page
             try:
                 urllib.request.urlopen(base + "/health/storage", timeout=2)
                 raise AssertionError("expected 507")

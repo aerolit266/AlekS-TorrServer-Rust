@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlekS TorrServer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#142131;color:#edf4ff;font:22px/1.4 sans-serif}
+main{max-width:1200px;margin:auto;padding:3%}h1{font-size:38px;margin:0 0 16px}
+button,input,select{font:inherit;border:0;border-radius:8px;padding:12px 18px;margin:5px}
+button{background:#78bcff;color:#102031;cursor:pointer}input,select{background:#26384d;color:white}
+:focus{outline:4px solid #ffc95e;outline-offset:2px}.card{background:#203147;padding:16px;margin:12px 0;border-radius:12px}
+small,#message{color:#b9c9de}video{width:100%;max-height:70vh;background:black}#player[hidden],#library[hidden]{display:none}
+</style></head>
+<body><main>
+<h1>AlekS TorrServer</h1>
+<p id="message" role="status"></p>
+<section id="library">
+<form id="add"><input id="magnet" placeholder="Magnet или infohash" aria-label="Magnet или infohash" required>
+<button type="submit">Добавить</button><button type="button" id="refresh">Обновить</button></form>
+<div id="items"></div>
+</section>
+<section id="player" hidden><button id="back">Назад</button>
+<video id="video" controls playsinline></video>
+<label>Субтитры <select id="tracks"><option value="">Выключены</option></select></label>
+</section>
+</main><script>
+(function(){
+ var library=document.getElementById('library'), player=document.getElementById('player');
+ var items=document.getElementById('items'), video=document.getElementById('video');
+ var message=document.getElementById('message'), tracks=document.getElementById('tracks');
+ var playing=false, busy=false, last='';
+ function request(method,path,data,done){
+   var x=new XMLHttpRequest(); x.open(method,path,true); x.timeout=35000;
+   if(data) x.setRequestHeader('Content-Type','application/json');
+   x.onload=function(){ if(x.status<200||x.status>=300){done(null,'HTTP '+x.status);return;}
+     try{done(JSON.parse(x.responseText),null);}catch(e){done(null,'Ошибка ответа');} };
+   x.onerror=x.ontimeout=function(){done(null,'Нет ответа сервера');};
+   x.send(data?JSON.stringify(data):null);
+ }
+ function button(label,key,fn){
+   var b=document.createElement('button'); b.textContent=label; b.dataset.key=key;
+   b.onclick=fn; return b;
+ }
+ function render(list){
+   var focused=document.activeElement && document.activeElement.dataset.key;
+   items.textContent='';
+   list.forEach(function(t){
+     if(!/^[a-f0-9]{40}$/i.test(t.hash||'')) return;
+     var card=document.createElement('div');card.className='card';
+     var title=document.createElement('strong');title.textContent=t.title||t.name||t.hash;card.appendChild(title);
+     var status=document.createElement('small');status.textContent=' · '+(t.stat_string||'');card.appendChild(status);
+     (t.file_stats||[]).forEach(function(f){
+       if(!Number.isInteger(f.id)||f.id<0||! /\.(mkv|mp4|webm|avi|mov|m4v|ts|m2ts)$/i.test(f.path||'')) return;
+       card.appendChild(document.createElement('br'));
+       card.appendChild(button('▶ '+f.path,t.hash+'-'+f.id,function(){play(t.hash,f.id);}));
+     });
+     items.appendChild(card);
+   });
+   if(!items.children.length) items.textContent='Торрентов пока нет.';
+   if(focused) Array.prototype.some.call(items.querySelectorAll('button'),function(b){
+     if(b.dataset.key===focused){b.focus();return true;} return false;
+   });
+ }
+ function refresh(){
+   if(busy||playing)return;busy=true;
+   request('POST','/torrents',{action:'list'},function(list,err){
+     busy=false;if(err){message.textContent=err;return;}
+     message.textContent='Торрентов '+list.length;
+     var signature=JSON.stringify(list.map(function(t){return [t.hash,t.title,t.name,t.stat_string,t.file_stats];}));
+     if(signature!==last){last=signature;render(list);}
+   });
+ }
+ function play(hash,index){
+   playing=true;library.hidden=true;player.hidden=false;message.textContent='';
+   video.src='/play/'+encodeURIComponent(hash)+'/'+index;
+   tracks.textContent='';var opt=document.createElement('option');opt.value='';opt.textContent='Выключены';tracks.appendChild(opt);
+   request('GET','/v1/torrents/'+encodeURIComponent(hash)+'/subtitles',null,function(list,err){
+     if(err||!playing)return;
+     list.forEach(function(t){if(!t.vtt_available)return;
+       var o=document.createElement('option');o.value='/v1/torrents/'+encodeURIComponent(hash)+'/subtitles/'+t.index+'/vtt';
+       o.textContent=t.name;tracks.appendChild(o);});
+   });
+   document.getElementById('back').focus();
+   var p=video.play();if(p&&p.catch)p.catch(function(){});
+ }
+ tracks.onchange=function(){
+   while(video.firstChild)video.removeChild(video.firstChild);
+   if(tracks.value){var track=document.createElement('track');track.kind='subtitles';track.src=tracks.value;track.default=true;video.appendChild(track);}
+ };
+ function back(){if(!playing)return;playing=false;video.pause();video.removeAttribute('src');video.load();
+   player.hidden=true;library.hidden=false;last='';refresh();document.getElementById('refresh').focus();}
+ document.getElementById('back').onclick=back;
+ video.onerror=function(){if(playing)message.textContent='Формат не поддерживается плеером или поток недоступен.';};
+ document.getElementById('refresh').onclick=refresh;
+ document.getElementById('add').onsubmit=function(e){
+   e.preventDefault();var input=document.getElementById('magnet'),link=input.value.trim();
+   if(!link)return;
+   request('POST','/torrents',{action:'add',link:link},function(_,err){
+     if(err){message.textContent=err;return;}input.value='';last='';refresh();
+   });
+ };
+ document.addEventListener('keydown',function(e){
+   if(e.keyCode===461||e.key==='Escape'){if(playing){e.preventDefault();back();}return;}
+   if([37,38,39,40].indexOf(e.keyCode)<0||/INPUT|SELECT|VIDEO/.test(document.activeElement.tagName))return;
+   var current=document.activeElement.getBoundingClientRect(), best=null, score=Infinity;
+   var dx=e.keyCode===37?-1:e.keyCode===39?1:0,dy=e.keyCode===38?-1:e.keyCode===40?1:0;
+   Array.prototype.forEach.call(document.querySelectorAll('button,input,select'),function(el){
+     if(el===document.activeElement||!el.getClientRects().length)return;
+     var r=el.getBoundingClientRect(),x=r.left+r.width/2-current.left-current.width/2,y=r.top+r.height/2-current.top-current.height/2;
+     var forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx),s=forward+side*2;
+     if(forward>1&&s<score){score=s;best=el;}
+   });
+   if(best){e.preventDefault();best.focus();}
+ });
+ refresh();setInterval(refresh,15000);
+}());
+</script></body></html>

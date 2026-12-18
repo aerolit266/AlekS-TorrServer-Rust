@@ -1,0 +1,9 @@
+{
+  "id": "com.aleks.torrserver",
+  "version": "1.0.0",
+  "vendor": "AlekS",
+  "type": "web",
+  "main": "index.html",
+  "title": "AlekS TorrServer",
+  "icon": "icon.png"
+}

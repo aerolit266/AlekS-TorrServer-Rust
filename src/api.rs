@@ -57,6 +57,7 @@ pub fn router_with_store(api: Api, store: crate::compat::Store) -> Router {
     let compat = crate::compat::router(api.clone(), store);
     Router::new()
         .route("/", get(home))
+        .route("/tv", get(tv_page))
         .route("/echo", get(echo))
         .route("/download/{size}", get(speed_test))
         .route("/speed-test", get(speed_test_page))
@@ -110,8 +111,12 @@ async fn http_diagnostics(request: Request, next: Next) -> Response {
     response
 }
 
+async fn tv_page() -> Html<&'static str> {
+    Html(include_str!("tv.html"))
+}
+
 async fn home() -> Html<&'static str> {
-    Html("<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>AlekS TorrServer Rust</title><h1>AlekS TorrServer Rust</h1><p>Тестовый сервер работает.</p><p><a href=\"/health/live\">Состояние сервера</a></p><p>В Lampa укажите адрес этого сервера в настройках TorrServer.</p></html>")
+    Html("<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>AlekS TorrServer Rust</title><h1>AlekS TorrServer Rust</h1><p>Тестовый сервер работает.</p><p><a href=\"/health/live\">Состояние сервера</a></p><p><a href=\"/tv\">Интерфейс для телевизора</a></p><p>В Lampa укажите адрес этого сервера в настройках TorrServer.</p></html>")
 }
 
 // Read-only compatibility until settings can be safely applied to a live session.

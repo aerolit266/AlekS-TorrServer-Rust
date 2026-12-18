@@ -11,3 +11,7 @@ pub mod storage;
 pub mod admission;
 
 pub mod resources;
+
+pub mod playback;
+
+pub mod subtitles;

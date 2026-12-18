@@ -65,10 +65,13 @@ pub fn router_with_store(api: Api, store: crate::compat::Store) -> Router {
         .route("/health/live", get(health_live))
         .route("/health/storage", get(storage_health))
         .route("/health/resources", get(resource_health))
+        .route("/health/playback", get(playback_health))
         .route("/v1/plan", post(plan))
         .route("/v1/torrents", get(list_torrents).post(add_torrent))
         .route("/v1/torrents/upload", post(upload_torrent).layer(DefaultBodyLimit::max(9 * 1024 * 1024)))
         .route("/v1/torrents/{torrent_id}", get(torrent_details))
+        .route("/v1/torrents/{torrent_id}/subtitles", get(list_subtitles))
+        .route("/v1/torrents/{torrent_id}/subtitles/{file_id}/vtt", get(subtitle_vtt))
         .route(
             "/v1/torrents/{torrent_id}/stream/{file_id}",
             get(stream_get).head(stream_head),
@@ -189,6 +192,10 @@ async fn list_torrents(State(api): State<Api>) -> Json<librqbit::api::TorrentLis
     Json(api.api_torrent_list())
 }
 
+async fn playback_health() -> Json<crate::playback::Report> {
+    Json(crate::playback::report())
+}
+
 async fn resource_health() -> Json<crate::resources::Report> {
     Json(crate::resources::report())
 }
@@ -278,6 +285,69 @@ async fn torrent_details(
     api.api_torrent_details(id)
         .map(Json)
         .map_err(|error| api_error(StatusCode::NOT_FOUND, error.to_string()))
+}
+
+async fn list_subtitles(State(api): State<Api>, Path(value): Path<String>) -> Response {
+    let id = match parse_torrent_id(&value) {
+        Ok(id) => id,
+        Err(response) => return response.into_response(),
+    };
+    let details = match api.api_torrent_details(id) {
+        Ok(details) => details,
+        Err(_) => return error_response(StatusCode::NOT_FOUND, "torrent not found"),
+    };
+    let Some(files) = details.files else {
+        return error_response(StatusCode::TOO_EARLY, "torrent metadata is not ready");
+    };
+    let tracks: Vec<_> = files.iter().enumerate().filter_map(|(index, file)| {
+        let format = crate::subtitles::format(&file.name)?;
+        if !file.included { return None; }
+        Some(serde_json::json!({
+            "index": index, "name": file.name, "length": file.length, "format": format,
+            "vtt_available": matches!(format, "srt" | "vtt") && crate::subtitles::within_limit(file.length)
+        }))
+    }).collect();
+    Json(tracks).into_response()
+}
+
+async fn subtitle_vtt(State(api): State<Api>, Path((value, index)): Path<(String, usize)>) -> Response {
+    let id = match parse_torrent_id(&value) {
+        Ok(id) => id,
+        Err(response) => return response.into_response(),
+    };
+    let details = match api.api_torrent_details(id) {
+        Ok(details) => details,
+        Err(_) => return error_response(StatusCode::NOT_FOUND, "torrent not found"),
+    };
+    let Some(file) = details.files.as_ref().and_then(|files| files.get(index)) else {
+        return error_response(StatusCode::NOT_FOUND, "subtitle file not found");
+    };
+    let Some(kind @ ("srt" | "vtt")) = crate::subtitles::format(&file.name) else {
+        return error_response(StatusCode::UNSUPPORTED_MEDIA_TYPE, "only UTF-8 SRT and WebVTT are supported");
+    };
+    if !file.included || !crate::subtitles::within_limit(file.length) {
+        return error_response(StatusCode::PAYLOAD_TOO_LARGE, "subtitle unavailable or exceeds 2 MiB");
+    }
+    let _permit = match crate::admission::streams().try_acquire() {
+        Ok(permit) => permit,
+        Err(_) => return error_response(StatusCode::TOO_MANY_REQUESTS, "stream capacity reached"),
+    };
+    let stream = match api.api_stream(id, index).await {
+        Ok(stream) => stream,
+        Err(_) => return error_response(StatusCode::CONFLICT, "subtitle stream unavailable"),
+    };
+    let mut bytes = Vec::new();
+    let result = timeout(Duration::from_secs(30), stream.take(2 * 1024 * 1024 + 1).read_to_end(&mut bytes)).await;
+    match result {
+        Err(_) => return error_response(StatusCode::GATEWAY_TIMEOUT, "subtitle read timed out"),
+        Ok(Err(_)) => return error_response(StatusCode::BAD_GATEWAY, "subtitle read failed"),
+        Ok(Ok(_)) => (),
+    }
+    match crate::subtitles::to_vtt(kind, &bytes) {
+        Ok(text) => ([(header::CONTENT_TYPE, "text/vtt; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store")], text).into_response(),
+        Err(error) => error_response(StatusCode::UNPROCESSABLE_ENTITY, error),
+    }
 }
 
 pub(crate) async fn set_torrent_running(api: &Api, value: &str, running: bool) -> Response {
@@ -489,6 +559,10 @@ async fn stream_file(
     let mut response = if head_only || length == 0 {
         Response::new(Body::empty())
     } else {
+        let permit = match crate::admission::streams().try_acquire() {
+            Ok(permit) => permit,
+            Err(_) => return error_response(StatusCode::TOO_MANY_REQUESTS, "stream capacity reached"),
+        };
         let mut stream = match api.api_stream(id, file_id).await {
             Ok(stream) => stream,
             Err(error) => return error_response(StatusCode::CONFLICT, &error.to_string()),
@@ -496,7 +570,8 @@ async fn stream_file(
         if let Err(error) = stream.seek(std::io::SeekFrom::Start(start)).await {
             return error_response(StatusCode::RANGE_NOT_SATISFIABLE, &error.to_string());
         }
-        let reader = ReaderStream::new(stream.take(length));
+        let reader = crate::playback::MeteredReader::new(stream.take(length), length).with_permit(permit);
+        let reader = ReaderStream::with_capacity(reader, 64 * 1024);
         Response::new(Body::from_stream(reader))
     };
 

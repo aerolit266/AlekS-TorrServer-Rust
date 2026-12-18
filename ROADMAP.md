@@ -10,6 +10,8 @@
 ## Playback
 
 - Measure startup time, stalls and seek latency on reproducible local swarms.
+- Extend server read diagnostics with optional player-reported buffering.
+- Extend subtitle conversion to more encodings and formats.
 - Integrate and evaluate the proposed deadline scheduler against the backend baseline.
 - Test subtitle formats, multiple audio tracks, playlists and device-specific playback.
 - Investigate optional DLNA and external remuxing without imposing a transcoder on every installation.

@@ -2,6 +2,11 @@
 use std::sync::LazyLock;
 use tokio::sync::Semaphore;
 
+pub const MAX_STREAMS: usize = 64;
+static STREAMS: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(MAX_STREAMS));
+
+pub fn streams() -> &'static Semaphore { &STREAMS }
+
 static RESOLVERS: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(8));
 
 pub fn resolvers() -> &'static Semaphore {

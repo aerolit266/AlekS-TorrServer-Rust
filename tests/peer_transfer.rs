@@ -93,6 +93,14 @@ async fn run_transfer(upload_limit: Option<NonZeroU32>) {
         );
         assert_eq!(first, data[123..=65535]);
         assert_eq!(last, data[1_900_000..=1_965_535]);
+        // The server should retire both completed HTTP readers and record their byte counts.
+        let report = serde_json::to_value(aleks_torrserver_rs::playback::report()).unwrap();
+        let recent = report["recent"].as_array().unwrap();
+        for size in [65536u64 - 123, 65536] {
+            assert!(recent.iter().any(|entry| entry["read_bytes"] == size
+                && entry["outcome"] == "complete"), "missing completed range");
+        }
+
         eprintln!("two HTTP ranges verified, upload limit {:?} B/s, elapsed {:?}", upload_limit, started.elapsed());
         server.abort();
         drop(seed);

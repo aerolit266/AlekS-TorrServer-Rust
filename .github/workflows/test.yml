@@ -9,3 +9,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.88.0
       - run: cargo test --locked
+      - run: cargo test --locked --test peer_transfer --test recovery_transfer --test subtitles_transfer -- --ignored --test-threads=1

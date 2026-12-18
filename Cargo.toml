@@ -1,0 +1,36 @@
+[package]
+name = "aleks-torrserver-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Independent Rust torrent-streaming server prototype with TorrServer API compatibility goals"
+license = "GPL-3.0-only"
+readme = "README.md"
+
+[lib]
+name = "aleks_torrserver_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aleks-torrserver-rs"
+path = "src/main.rs"
+
+[[test]]
+name = "bench_seek"
+path = "experiments/bench_seek.rs"
+
+[[test]]
+name = "bench_multi"
+path = "experiments/bench_multi.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+anyhow = "1"
+libc = "0.2"
+librqbit = { version = "=9.1.0", default-features = false, features = ["rust-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "fs", "io-util", "time", "sync"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlekS · Скорость сервера</title>
+<style>
+body{background:#142131;color:#edf4ff;font:24px/1.5 sans-serif;margin:8%;max-width:950px}
+button{font:inherit;background:#70b9ff;color:#102031;border:0;border-radius:12px;padding:12px 28px}
+#result{font-size:52px;color:#8bd5ff;min-height:1.5em}
+#detail{white-space:pre-wrap;color:#b9c9de}
+</style>
+</head>
+<body>
+<h1>Скорость до сервера</h1>
+<p>Проверка передачи данных от домашнего сервера до этого браузера.</p>
+<div id="result">—</div>
+<button id="start" type="button">Начать тест</button>
+<p id="detail">Три загрузки по 8 МиБ.</p>
+<script>
+(function(){
+var button=document.getElementById('start'), result=document.getElementById('result'), detail=document.getElementById('detail');
+function runOne(done){
+ var xhr=new XMLHttpRequest(), start=performance.now();
+ xhr.open('GET','/download/8?t='+Date.now()+'-'+Math.random(),true);
+ xhr.responseType='arraybuffer';
+ xhr.timeout=45000;
+ xhr.onprogress=function(e){result.textContent='Измерение…';};
+ xhr.onload=function(){
+  var elapsed=performance.now()-start;
+  if(xhr.status!==200 || !xhr.response || xhr.response.byteLength!==8388608 || elapsed<=0){done('Ошибка ответа HTTP '+xhr.status);return;}
+  done(null, xhr.response.byteLength*8/(elapsed/1000)/1000000);
+ };
+ xhr.onerror=function(){done('Ошибка соединения');};
+ xhr.ontimeout=function(){done('Таймаут 45 секунд');};
+ xhr.send();
+}
+button.onclick=function(){
+ button.disabled=true;
+ var values=[];
+ function next(){
+  runOne(function(error,speed){
+   if(error){result.textContent=error;button.disabled=false;return;}
+   values.push(speed);
+   detail.textContent=values.map(function(v,i){return 'Замер '+(i+1)+' · '+v.toFixed(1)+' Мбит/с';}).join('\n');
+   result.textContent=speed.toFixed(1)+' Мбит/с';
+   if(values.length<3){next();return;}
+   var sorted=values.slice().sort(function(a,b){return a-b;});
+   result.textContent=sorted[1].toFixed(1)+' Мбит/с';
+   detail.textContent+='\nПоказана медиана трёх замеров.';
+   button.disabled=false;
+  });
+ }
+ next();
+};
+})();
+</script>
+</body>
+</html>

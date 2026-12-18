@@ -1,0 +1,6 @@
+trace,samples,static_mae_bps,adaptive_mae_bps,static_over_bps,adaptive_over_bps
+steady,37,0,0,0,0
+step_down,37,2380550,693383,2380550,693383
+recovery,37,1289465,2380550,1289465,0
+outage,37,680157,1746787,680157,602222
+bursty,37,2607270,3202407,1275295,0

@@ -51,12 +51,73 @@ impl StreamState {
     }
 }
 
+// Only measured, sufficiently sampled rates may enable the hybrid bypass.
+#[derive(Default)]
+struct VerifiedRate {
+    previous: Option<(Instant, u64)>,
+    smoothed: Option<u64>,
+    samples: u8,
+}
+
+impl VerifiedRate {
+    fn observe(&mut self, now: Instant, bytes: u64) -> u64 {
+        let Some((then, previous_bytes)) = self.previous else {
+            self.previous = Some((now, bytes));
+            return 0;
+        };
+        if bytes < previous_bytes {
+            *self = Self::default();
+            self.previous = Some((now, bytes));
+            return 0;
+        }
+        let elapsed = now.saturating_duration_since(then);
+        if elapsed < std::time::Duration::from_millis(500) {
+            return if self.samples >= 2 { self.smoothed.unwrap_or(0) } else { 0 };
+        }
+        let raw = (u128::from(bytes - previous_bytes) * 1_000_000_000
+            / elapsed.as_nanos()).min(u128::from(u64::MAX)) as u64;
+        let rate = self.smoothed.map_or(raw, |old|
+            ((u128::from(old) * 3 + u128::from(raw)) / 4) as u64);
+        self.previous = Some((now, bytes));
+        self.smoothed = Some(rate);
+        self.samples = self.samples.saturating_add(1);
+        if self.samples >= 2 { rate } else { 0 }
+    }
+}
+
+#[cfg(test)]
+mod verified_rate_tests {
+    use super::{Instant, VerifiedRate};
+    use std::time::Duration;
+
+    #[test]
+    fn bypass_requires_measured_samples_and_tracks_slowdown() {
+        let t = Instant::now();
+        let mut rate = VerifiedRate::default();
+        assert_eq!(rate.observe(t, 0), 0);
+        assert_eq!(rate.observe(t + Duration::from_millis(500), 50_000_000), 0);
+        assert_eq!(rate.observe(t + Duration::from_secs(1), 100_000_000), 100_000_000);
+        assert_eq!(rate.observe(t + Duration::from_millis(1500), 100_000_000), 75_000_000);
+        assert_eq!(rate.observe(t + Duration::from_secs(2), 1), 0);
+        assert_eq!(rate.observe(t + Duration::from_millis(2100), 100), 0);
+    }
+
+    #[test]
+    fn idle_samples_never_enable_bypass() {
+        let t = Instant::now();
+        let mut rate = VerifiedRate::default();
+        for n in 0..10 {
+            assert_eq!(rate.observe(t + Duration::from_secs(n), 42), 0);
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct TorrentStreams {
     next_stream_id: AtomicUsize,
     admission: std::sync::Mutex<()>,
     streams: DashMap<StreamId, StreamState>,
-    verified_rate: std::sync::Mutex<Option<(std::time::Instant,u64,u64)>>,
+    verified_rate: std::sync::Mutex<VerifiedRate>,
     planner_cache: std::sync::Mutex<Option<(std::time::Instant, Vec<(u64, u64)>, Vec<u32>)>>,
 }
 
@@ -126,19 +187,7 @@ impl TorrentStreams {
                 time.elapsed() >= std::time::Duration::from_millis(100) || *key != windows
             });
             if refresh {
-                let mut sample = self.verified_rate.lock().unwrap();
-                let now = std::time::Instant::now();
-                let rate = match *sample {
-                    Some((t,b,r)) if now.duration_since(t).as_millis() >= 500 => {
-                        let elapsed = now.duration_since(t).as_nanos();
-                        let raw = (u128::from(verified_bytes.saturating_sub(b))*1_000_000_000/elapsed).min(u128::from(u64::MAX)) as u64;
-                        let next = ((u128::from(r)*3+u128::from(raw))/4) as u64;
-                        *sample=Some((now,verified_bytes,next)); next
-                    }
-                    Some((_,_,r)) => r,
-                    None => { *sample=Some((now,verified_bytes,25_000_000)); 25_000_000 }
-                };
-                drop(sample);
+                let rate = self.verified_rate.lock().unwrap().observe(Instant::now(), verified_bytes);
                 let bypass = std::env::var("ALEKS_HYBRID").as_deref()==Ok("1")
                     && rate >= 25_000_000u64.saturating_mul(windows.len() as u64);
                 if bypass {

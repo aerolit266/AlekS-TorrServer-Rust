@@ -1,6 +1,8 @@
-# AlekS TorrServer Rust
+# AlekS RustStream
 
-Experimental Rust torrent streaming server with a partial TorrServer HTTP API for Lampa and other media clients.
+**AlekS RustStream** is the name of our native Rust torrent streaming server for LG webOS, Linux and other supported targets. It supports a partial TorrServer HTTP API for Lampa and other media clients.
+
+Use **RustStream** when referring to this project. The separate MatriX/TorrServer service is maintained independently.
 
 ## Build
 

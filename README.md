@@ -45,3 +45,11 @@ The temporary lockfile may be adjusted by Cargo for the standalone crate.
 ```sh
 sh tools/test-peer-frames.sh
 ```
+
+Run the variable-bandwidth recovery and seek test with:
+
+```sh
+cargo test --locked --test ram_variable_bandwidth -- --ignored --nocapture
+```
+
+This test uses synthetic loopback traffic, a bandwidth-limited proxy and a forced disconnect. It checks byte integrity and samples RAM usage.

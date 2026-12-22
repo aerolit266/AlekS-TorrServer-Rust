@@ -399,12 +399,13 @@ impl AsyncSeek for FileStream {
 impl Drop for FileStream {
     fn drop(&mut self) {
         let removed = self.streams.drop_stream(self.stream_id);
-        if let (Some(stream), Some(live)) = (removed, self.torrent.live()) {
-            if let Some(window) = live.rolling_window_bytes() {
-                live.cancel_pending_reservations();
-                let _ = window;
-                live.retire_outside_rolling_window();
-                live.notify_stream_window_changed();
+        if removed.is_some() {
+            if let Some(live) = self.torrent.live() {
+                if live.rolling_window_bytes().is_some() {
+                    live.cancel_pending_reservations();
+                    live.retire_outside_rolling_window();
+                    live.notify_stream_window_changed();
+                }
             }
         }
     }

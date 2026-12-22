@@ -151,8 +151,8 @@ impl ReadBuf {
         ]
     }
 
-    /// Read a message into the buffer, try to deserialize it and call the callback on it.
-    pub async fn read_message(
+    #[cfg(test)]
+    async fn read_message(
         &mut self,
         conn: &mut BoxAsyncReadVectored,
         timeout: Duration,
@@ -246,6 +246,39 @@ mod tests {
     };
 
     use super::{BUFLEN, ReadBuf};
+
+    #[tokio::test]
+    async fn idle_peer_can_send_a_late_complete_frame() {
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let mut writer = tokio::net::TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        let reader = listener.accept().await.unwrap().0.into_split().0;
+        let mut reader: BoxAsyncReadVectored = Box::new(reader);
+        let task = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            writer.write_all(&[0, 0, 0, 0]).await.unwrap();
+        });
+        let mut buf = ReadBuf::new();
+        let msg = buf.read_message_with_idle_timeout(
+            &mut reader, Duration::from_millis(50), Duration::from_secs(3)
+        ).await.unwrap();
+        assert!(matches!(msg, Message::KeepAlive));
+        task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn incomplete_frame_uses_short_timeout() {
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let mut writer = tokio::net::TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        let reader = listener.accept().await.unwrap().0.into_split().0;
+        let mut reader: BoxAsyncReadVectored = Box::new(reader);
+        writer.write_all(&[0]).await.unwrap();
+        let mut buf = ReadBuf::new();
+        let result = buf.read_message_with_idle_timeout(
+            &mut reader, Duration::from_millis(50), Duration::from_secs(3)
+        ).await;
+        assert!(matches!(result, Err(crate::Error::Timeout("reading"))));
+        drop(writer);
+    }
 
     #[test]
     fn test_ringbuf_ranges() {

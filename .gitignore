@@ -1,12 +1,4 @@
 /target/
-*.log
-*.zip
-.env
-.idea/
-.vscode/
-.codex/
-/.planner-build/
 /data/
-*.torrent
-!tests/fixtures/*.torrent
-*.tmp
+.env
+*.log

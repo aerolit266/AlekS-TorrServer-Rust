@@ -132,14 +132,20 @@ async fn run_multi(readers: usize, upload_limit: Option<NonZeroU32>, blocking_th
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "opens loopback peer and HTTP sockets"]
 async fn benchmark_multi_reader() {
-    // INSTALL_PLANNER
+    if std::env::var("ALEKS_BENCH_PLANNER").as_deref() != Ok("0") { aleks_torrserver_rs::planner_hook::install(); }
     for _ in 0..2 {
         for readers in [1, 4, 8] {
             run_multi(readers, None, Some(16)).await;
             run_multi(readers, NonZeroU32::new(262_144), Some(16)).await;
         }
     }
-    // CHECK_PLANNER
+    let (calls, pieces) = aleks_torrserver_rs::planner_hook::counters();
+    let (prep_calls, prep_ns, max_ns) = librqbit::stream_planner_preparation_stats();
+    eprintln!("planner_calls={calls} planned_pieces={pieces} prep_calls={prep_calls} prep_ns={prep_ns} max_ns={max_ns}");
+    eprintln!("planning_time_us={}", aleks_torrserver_rs::planner_hook::planning_time_us());
+    let (lock_ns, lock_max_ns) = librqbit::engine_lock_wait_stats();
+    eprintln!("engine_lock_wait_ns={lock_ns} engine_lock_max_ns={lock_max_ns}");
+    if std::env::var("ALEKS_BENCH_PLANNER").as_deref() != Ok("0") { assert!(calls > 0 && pieces > 0 && prep_calls >= calls); }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

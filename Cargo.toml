@@ -34,3 +34,15 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "fs", "
 tokio-util = { version = "0.7", features = ["io"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+librqbit-core = { version = "=9.1.0", default-features = false }
+
+[patch.crates-io]
+librqbit = { path = "vendor/librqbit" }
+
+[features]
+tv-test-embedded = []
+
+[[example]]
+name = "tv_loopback_seed"
+required-features = ["tv-test-embedded"]

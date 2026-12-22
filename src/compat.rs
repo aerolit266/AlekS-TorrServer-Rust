@@ -150,12 +150,23 @@ impl CompatState {
             } else if !crate::storage::write_allowed() {
                 false
             } else {
-                matches!(tokio::time::timeout(std::time::Duration::from_secs(120), async {
+                match tokio::time::timeout(std::time::Duration::from_secs(120), async {
                     let _permit = crate::admission::resolvers().acquire().await?;
                     Ok::<_, anyhow::Error>(worker.api.api_add_torrent(
                         AddTorrent::from_url(link.as_str()), Some(AddTorrentOptions::default())
                     ).await?)
-                }).await, Ok(Ok(_)))
+                }).await {
+                    Ok(Ok(_)) => true,
+                    Ok(Err(error)) => {
+                        let detail = format!("{error:#}").replace(&link, "[redacted]");
+                        tracing::warn!(hash = %hash, error = %detail, "torrent metadata resolution failed");
+                        false
+                    }
+                    Err(_) => {
+                        tracing::warn!(hash = %hash, "torrent metadata resolution timed out");
+                        false
+                    }
+                }
             };
             let mut pending = worker.store.pending.lock().await;
             let mut next = pending.clone();
@@ -322,6 +333,17 @@ async fn cache_state(State(state): State<CompatState>, payload: Bytes) -> Respon
         "Torrent": torrent, "Pieces": pieces, "Readers": [],
         "PiecesTruncated": truncated
     })).into_response()
+}
+
+// Lampa treats any truthy file_stats, including an empty array, as
+// completed metadata. Omit it while the torrent is still being resolved.
+fn polling_value(status: Status) -> serde_json::Result<serde_json::Value> {
+    let pending = status.stat == 1 && status.file_stats.is_empty();
+    let mut value = serde_json::to_value(status)?;
+    if pending {
+        if let Some(object) = value.as_object_mut() { object.remove("file_stats"); }
+    }
+    Ok(value)
 }
 
 fn failure(status: StatusCode, message: impl ToString) -> Response {
@@ -535,7 +557,10 @@ async fn handle(State(state): State<CompatState>, headers: HeaderMap, payload: B
             Json(list).into_response()
         }
         "get" => match status(&state, &request.hash.to_ascii_lowercase()).await {
-            Ok(s) => Json(s).into_response(),
+            Ok(s) => match polling_value(s) {
+                Ok(value) => Json(value).into_response(),
+                Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, error),
+            },
             Err(response) => response,
         },
         "add" => {
@@ -620,6 +645,21 @@ async fn handle(State(state): State<CompatState>, headers: HeaderMap, payload: B
 #[cfg(test)]
 mod tests {
     use super::{source_hash, Pending};
+
+    #[test]
+    fn polling_does_not_report_pending_files_as_ready() {
+        let make = |stat| super::Status {
+            peers: Default::default(), title: String::new(), category: String::new(),
+            poster: String::new(), data: String::new(), timestamp: 0,
+            name: String::new(), hash: String::new(), stat, stat_string: "test",
+            loaded_size: 0, torrent_size: 0, download_speed: 0, upload_speed: 0,
+            file_stats: Vec::new(),
+        };
+        let pending = super::polling_value(make(1)).unwrap();
+        assert!(pending.get("file_stats").is_none());
+        let paused = super::polling_value(make(4)).unwrap();
+        assert_eq!(paused["file_stats"], serde_json::json!([]));
+    }
 
     #[test]
     fn old_pending_journal_defaults_to_running() {

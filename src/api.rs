@@ -451,6 +451,30 @@ async fn torrserver_stream_impl(
         }
     }
 
+    // A playback request for an already managed torrent must not resolve the
+    // bare infohash again. In particular, DHT may be disabled or unavailable.
+    let should_play_existing = query.play.as_deref()
+        .is_some_and(|value| !matches!(value.to_ascii_lowercase().as_str(), "0" | "false"));
+    if should_play_existing {
+        if let Some(hash) = crate::compat::source_hash(&query.link) {
+            if let Ok(id) = TorrentIdOrHash::parse(&hash) {
+                if let Ok(details) = api.api_torrent_details(id) {
+                    let file_id = match query.index {
+                        Some(index) => index,
+                        None => match details.files.as_deref() {
+                            Some(files) => match choose_default_file(&api, id, files) {
+                                Some(index) => index,
+                                None => return error_response(StatusCode::NOT_FOUND, "torrent has no playable files"),
+                            },
+                            None => return error_response(StatusCode::TOO_EARLY, "torrent metadata is not ready"),
+                        },
+                    };
+                    return stream_file(&api, &hash, file_id, &headers, head_only).await;
+                }
+            }
+        }
+    }
+
     if !crate::storage::write_allowed() {
         return error_response(StatusCode::INSUFFICIENT_STORAGE, "storage reserve reached or unavailable");
     }
@@ -543,7 +567,16 @@ async fn stream_file(
         None => return error_response(StatusCode::NOT_FOUND, "file index is not present in the torrent"),
     };
 
-    let requested_range = request_headers.get(header::RANGE);
+    // Range is defined for GET. Without validators, If-Range cannot match.
+    // Unknown range units are ignored by an origin server (RFC 9110 14.2).
+    let requested_range = if head_only || request_headers.contains_key(header::IF_RANGE) {
+        None
+    } else {
+        request_headers.get(header::RANGE).filter(|value| {
+            value.to_str().ok().and_then(|v| v.trim().split_once('='))
+                .is_none_or(|(unit, _)| unit.eq_ignore_ascii_case("bytes"))
+        })
+    };
     let range = match requested_range {
         Some(value) => match parse_byte_range(value, total_length) {
             Ok(range) => Some(range),
@@ -643,7 +676,7 @@ pub(crate) fn supported_source(value: &str) -> bool {
 fn parse_byte_range(value: &HeaderValue, total_length: u64) -> Result<(u64, u64), ()> {
     let value = value.to_str().map_err(|_| ())?.trim();
     let (unit, range) = value.split_once('=').ok_or(())?;
-    if unit != "bytes" || range.contains(',') || total_length == 0 {
+    if !unit.eq_ignore_ascii_case("bytes") || range.contains(',') || total_length == 0 {
         return Err(());
     }
     let (start, end) = range.split_once('-').ok_or(())?;

@@ -93,6 +93,8 @@ async fn run_transfer(upload_limit: Option<NonZeroU32>) {
         );
         assert_eq!(first, data[123..=65535]);
         assert_eq!(last, data[1_900_000..=1_965_535]);
+        let back = get_range(addr, 123, 65535).await;
+        assert_eq!(back, data[123..=65535]);
         // The server should retire both completed HTTP readers and record their byte counts.
         let report = serde_json::to_value(aleks_torrserver_rs::playback::report()).unwrap();
         let recent = report["recent"].as_array().unwrap();

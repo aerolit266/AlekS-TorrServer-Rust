@@ -69,20 +69,42 @@ pub async fn open_api(data_dir: PathBuf, network: NetworkOptions) -> anyhow::Res
         })
     } else { None };
 
+    let smartbuffer = match env::var("TORRSERVER_RS_SMARTBUFFER_MIB") {
+        Ok(v) => { let mib:usize=v.parse().context("invalid smartbuffer size")?;
+            anyhow::ensure!(mib<=1024,"smartbuffer maximum is 1024 MiB");
+            if mib==0 {None} else {Some(librqbit::storage::StorageFactoryExt::boxed(crate::smartbuffer::Factory::new(mib*1024*1024)))} },
+        Err(env::VarError::NotPresent)=>None,
+        Err(e)=>return Err(e.into()),
+    };
+    let ram_config = crate::ram_config::RamConfig::from_env()?;
+    anyhow::ensure!(ram_config.is_none() || smartbuffer.is_none(),
+        "RAM mode and SMARTBUFFER cannot be enabled together");
+    let ram_enabled = ram_config.is_some();
+    let storage_factory = match ram_config {
+        Some(config) => {
+            tracing::info!(cap_mib = config.cap_mib, slots = config.slots,
+                minimum_mib = config.minimum_mib, "experimental rolling RAM enabled");
+            Some(librqbit::storage::StorageFactoryExt::boxed(config.factory()?))
+        }
+        None => smartbuffer,
+    };
     let session = Session::new_with_opts(
         download_dir,
         SessionOptions {
+            default_storage_factory: storage_factory,
             dht,
             bind_device_name: network.bind_device,
             disable_local_service_discovery: true,
-            fastresume: network.fastresume,
+            fastresume: network.fastresume && !ram_enabled,
             ratelimits: librqbit::limits::LimitsConfig {
                 download_bps: network.download_bps,
                 upload_bps: network.upload_bps,
             },
-            persistence: Some(SessionPersistenceConfig::Json {
+            // The upstream JSON persistence implementation only accepts filesystem storage.
+            // RAM payloads cannot be restored from its bitfield after a process restart.
+            persistence: if ram_enabled { None } else { Some(SessionPersistenceConfig::Json {
                 folder: Some(session_dir),
-            }),
+            }) },
             ..Default::default()
         },
     )

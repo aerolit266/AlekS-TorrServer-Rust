@@ -1,7 +1,0 @@
-.git
-target
-dist
-data
-*.zip
-*.log
-.env

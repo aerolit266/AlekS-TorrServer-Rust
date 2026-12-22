@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+compiler = os.path.expanduser("~/AlekS-TorrServer-Toolchains/arm-cc")
+startfiles = {"crt1.o", "Scrt1.o", "rcrt1.o", "crti.o", "crtn.o", "crtbegin.o", "crtend.o", "crtbeginS.o", "crtendS.o"}
+args = [arg for arg in sys.argv[1:] if not ("/self-contained/" in arg and Path(arg).name in startfiles)]
+os.execv(compiler, [compiler, *args])

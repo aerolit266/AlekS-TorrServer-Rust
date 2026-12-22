@@ -112,10 +112,16 @@ async fn run_transfer(upload_limit: Option<NonZeroU32>) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "opens loopback peer and HTTP sockets"]
 async fn benchmark_seek() {
-    // INSTALL_PLANNER
+    aleks_torrserver_rs::planner_hook::install();
     for _ in 0..3 {
         run_transfer(None).await;
         run_transfer(NonZeroU32::new(65_536)).await;
     }
-    // CHECK_PLANNER
+    let (calls, pieces) = aleks_torrserver_rs::planner_hook::counters();
+    let (prep_calls, prep_ns, max_ns) = librqbit::stream_planner_preparation_stats();
+    eprintln!("planner_calls={calls} planned_pieces={pieces} prep_calls={prep_calls} prep_ns={prep_ns} max_ns={max_ns}");
+    eprintln!("planning_time_us={}", aleks_torrserver_rs::planner_hook::planning_time_us());
+    let (lock_ns, lock_max_ns) = librqbit::engine_lock_wait_stats();
+    eprintln!("engine_lock_wait_ns={lock_ns} engine_lock_max_ns={lock_max_ns}");
+    if std::env::var("ALEKS_BENCH_PLANNER").as_deref() != Ok("0") { assert!(calls > 0 && pieces > 0 && prep_calls >= calls); }
 }

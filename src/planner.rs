@@ -401,3 +401,17 @@ mod rate_tests {
         assert_eq!(rate.estimate_bytes_per_sec(), Some(u64::MAX));
     }
 }
+pub fn adaptive_horizon(bitrate:u64,goodput:u64,budget:u64,piece:u64)->u64 {
+ if piece==0 || budget<piece || bitrate==0{return 0}
+ let seconds=if goodput<bitrate{45}else if goodput/2<bitrate{30}else{18};
+ let ahead=budget.saturating_sub((budget/4).min(piece.saturating_mul(2)));
+ let target=bitrate.saturating_mul(seconds).min(ahead);
+ (target/piece)*piece
+}
+#[cfg(test)]
+mod horizon_tests {
+ use super::*;
+ #[test]fn four_k(){assert_eq!(adaptive_horizon(12_500_000,25_000_000,256<<20,1<<20),214<<20);}
+ #[test]fn pressure(){assert!(adaptive_horizon(12_500_000,5_000_000,256<<20,1<<20)>adaptive_horizon(12_500_000,30_000_000,256<<20,1<<20));}
+ #[test]fn bounds(){for b in 0..10000{assert!(adaptive_horizon(u64::MAX,0,b,1024)<=b);}assert_eq!(adaptive_horizon(1,1,100,0),0);}
+}

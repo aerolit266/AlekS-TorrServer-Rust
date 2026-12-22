@@ -38,3 +38,10 @@ Run the opt-in loopback idle regression with:
 ```sh
 cargo test --locked --test ram_reopen_idle -- --ignored --nocapture
 ```
+
+Run the patched peer frame tests in a temporary copy of the vendored crate.
+The temporary lockfile may be adjusted by Cargo for the standalone crate.
+
+```sh
+sh tools/test-peer-frames.sh
+```

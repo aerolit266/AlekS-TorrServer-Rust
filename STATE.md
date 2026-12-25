@@ -15,3 +15,6 @@ Factory rejects rolling budgets smaller than four torrent pieces. A 32 MiB cap t
 
 ## ElasticWindow experiment
 Commits ea005c39 and ecb50bf3 expose and integrate sole-slot capacity for rolling window sizing. With 32 MiB cap, 8 MiB floor and 2 MiB pieces, calculated window increases from 4 to 16 MiB. Multi-slot floor unchanged. Compilation and runtime tests pending. Commit 6d855f06 improves admission diagnostics.
+
+## CI validation
+RAM validation run 51783246880, commit 11071aab: job success; locked library tests, idle reopen and variable bandwidth integration commands succeeded. Native LG and RSS acceptance remain pending.

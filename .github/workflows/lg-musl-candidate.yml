@@ -1,0 +1,53 @@
+name: LG static ARMv7 experiment
+on:
+  push:
+    branches: [develop/lg-idle-reopen]
+    paths: ['.github/workflows/lg-musl-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-arm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88.0
+        with:
+          targets: armv7-unknown-linux-musleabihf
+      - name: Install cross tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf qemu-user
+      - name: Build candidate
+        env:
+          CC_armv7_unknown_linux_musleabihf: arm-linux-gnueabihf-gcc
+          AR_armv7_unknown_linux_musleabihf: arm-linux-gnueabihf-ar
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: cargo build --locked --release --target armv7-unknown-linux-musleabihf --bin aleks-torrserver-rs
+      - name: Verify static ELF
+        run: |
+          mkdir -p dist
+          cp target/armv7-unknown-linux-musleabihf/release/aleks-torrserver-rs dist/
+          readelf -h -l -d -A dist/aleks-torrserver-rs | tee dist/ELF.txt
+          if grep -Eq 'INTERP|\(NEEDED\)' dist/ELF.txt; then exit 1; fi
+          (cd dist && sha256sum aleks-torrserver-rs > SHA256SUMS)
+      - name: Emulated HTTP smoke
+        run: |
+          export TORRSERVER_RS_DATA="$RUNNER_TEMP/ruststream"
+          export TORRSERVER_RS_RAM_MODE=elastic
+          export TORRSERVER_RS_RAM_MIB=32
+          qemu-arm dist/aleks-torrserver-rs > server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat server.log' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8090/health/live; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lg-armv7-musl-experimental
+          path: dist/
+          if-no-files-found: error

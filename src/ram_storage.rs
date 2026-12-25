@@ -18,6 +18,12 @@ fn rolling_window_with_headroom(requested: u64, quota: u64, piece: u64) -> u64 {
 mod window_tests {
     use super::rolling_window_with_headroom;
     #[test]
+    fn single_slot_window_uses_available_capacity() {
+        let mib = 1024 * 1024;
+        assert_eq!(rolling_window_with_headroom(16*mib, 32*mib, 2*mib), 16*mib);
+        assert_eq!(rolling_window_with_headroom(16*mib, 8*mib, 2*mib), 4*mib);
+    }
+    #[test]
     fn leaves_two_pieces_in_guaranteed_quota() {
         let mib = 1024 * 1024;
         assert_eq!(rolling_window_with_headroom(64*mib, 64*mib, 2*mib), 60*mib);
@@ -197,7 +203,7 @@ impl StorageFactory for Factory {
                 self.budget.cap, piece, 4 * piece);
             // Leave room for boundary pieces and delayed retirement within the
             // guaranteed quota, even when other elastic clients are active.
-            let quota = self.elastic.as_ref().map(|(_, minimum)| *minimum as u64)
+            let quota = self.elastic.as_ref().map(|(pool, _)| pool.window_quota_blocks() as u64 * BLOCK as u64)
                 .unwrap_or(storage.budget.cap as u64);
             storage.rolling_window = Some(rolling_window_with_headroom(
                 (self.budget.cap / 2) as u64, quota, piece));

@@ -1,0 +1,10 @@
+# Continuation plan
+
+1. Read STATE.md and ROADMAP.md; confirm branch and source revision.
+2. Inspect RAM storage and engine integration; identify missing invariants.
+3. Run locked builds and regression tests in isolation.
+4. Inspect target ABI and existing installation via authorized access.
+5. Prepare native package and rollback; test on LG with owner approval.
+6. Record measurements, failures and next action in project documentation.
+
+Do not treat a build, source inspection or skipped test as a functional pass.

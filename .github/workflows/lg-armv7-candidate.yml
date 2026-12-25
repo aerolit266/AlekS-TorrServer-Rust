@@ -44,6 +44,8 @@ jobs:
           readelf -h -l -A -d dist/aleks-torrserver-rs > dist/ELF.txt
           readelf --version-info dist/aleks-torrserver-rs > dist/ABI-versions.txt
           (cd dist && sha256sum aleks-torrserver-rs > SHA256SUMS)
+          cat dist/ELF.txt dist/ABI-versions.txt
+          stat -c 'Uncompressed binary: %s bytes' dist/aleks-torrserver-rs
       - uses: actions/upload-artifact@v4
         with:
           name: binary-${{ matrix.label }}

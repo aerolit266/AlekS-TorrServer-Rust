@@ -12,3 +12,6 @@ Next: inspect current source and build environment, restore compatible packaging
 
 ## RAM audit
 Factory rejects rolling budgets smaller than four torrent pieces. A 32 MiB cap therefore rejects pieces larger than 8 MiB. Preserve the hard cap; do not silently increase memory. PieceAware RAM is a proposed admission policy, not implemented.
+
+## ElasticWindow experiment
+Commits ea005c39 and ecb50bf3 expose and integrate sole-slot capacity for rolling window sizing. With 32 MiB cap, 8 MiB floor and 2 MiB pieces, calculated window increases from 4 to 16 MiB. Multi-slot floor unchanged. Compilation and runtime tests pending. Commit 6d855f06 improves admission diagnostics.

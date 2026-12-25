@@ -18,3 +18,6 @@ Commits ea005c39 and ecb50bf3 expose and integrate sole-slot capacity for rollin
 
 ## CI validation
 RAM validation run 51783246880, commit 11071aab: job success; locked library tests, idle reopen and variable bandwidth integration commands succeeded. Native LG and RSS acceptance remain pending.
+
+## ARMv7 candidate validation
+Commit 83c14f09: run 51784053036 built both GNU ARMv7 ABI variants and uploaded ELF/ABI reports and checksums. Soft ABI ZIP 6622325 bytes, hardfloat ZIP 6650382 bytes. RAM run 51784052966: 58 passed, zero failed, four ignored. Device ABI and RSS still unverified; no native IPK or deployment.

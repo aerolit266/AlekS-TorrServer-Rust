@@ -126,18 +126,9 @@ impl TorrentStreams {
         self.next_stream_id.fetch_add(1, Ordering::Relaxed)
     }
 
-    // Rolling mode currently supports one active stream per torrent.
+    // Experimental shared rolling window.
     pub(crate) fn rolling_allows(&self, piece: ValidPieceIndex, lengths: &Lengths, window: u64) -> bool {
-        if self.streams.len() != 1 { return false; }
-        let Some(stream) = self.streams.iter().next() else { return false; };
-        let s = stream.value();
-        let size = u64::from(lengths.default_piece_length());
-        let start = s.file_abs_offset.saturating_add(s.position);
-        let end = s.file_abs_offset.saturating_add(s.file_len).min(start.saturating_add(window));
-        let offset = lengths.piece_offset(piece);
-        start < end && offset < end && offset.saturating_add(u64::from(lengths.piece_length(piece))) > start
-            && size > 0
-    }
+        let count = self.streams.len(); if count == 0 { return false; } let size = u64::from(lengths.default_piece_length()); let share = window / count as u64; let offset = lengths.piece_offset(piece); let piece_end = offset.saturating_add(u64::from(lengths.piece_length(piece))); self.streams.iter().any(|stream| { let s = stream.value(); let start = s.file_abs_offset.saturating_add(s.position); let end = s.file_abs_offset.saturating_add(s.file_len).min(start.saturating_add(share)); size > 0 && start < end && offset < end && piece_end > start }) }
 
     fn register_waker(&self, stream_id: StreamId, waker: Waker) {
         if let Some(mut s) = self.streams.get_mut(&stream_id) {
@@ -542,8 +533,8 @@ impl ManagedTorrent {
         };
         s.torrent.maybe_reconnect_needed_peers_for_file(file_id);
         let admission = streams.admission.lock().unwrap();
-        if s.torrent.live().and_then(|l| l.rolling_window_bytes()).is_some() && !streams.streams.is_empty() {
-            anyhow::bail!("experimental rolling mode permits one active stream per torrent");
+        if s.torrent.live().and_then(|l| l.rolling_window_bytes()).is_some() && streams.streams.len() >= 2 {
+            anyhow::bail!("experimental rolling mode permits two active streams per torrent");
         }
         streams.streams.insert(
             s.stream_id,

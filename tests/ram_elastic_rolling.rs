@@ -101,7 +101,7 @@ async fn run_rolling(upload_limit: Option<std::num::NonZeroU32>) {
         let back = get_range(addr, 0, 65535).await;
         assert_eq!(back, data[..65536]);
         let mut stream = handle.clone().stream(0).await.unwrap();
-        assert!(handle.clone().stream(0).await.is_err(), "second rolling reader must be rejected");
+        let second = handle.clone().stream(0).await.unwrap(); assert!(handle.clone().stream(0).await.is_err(), "third rolling reader must be rejected"); drop(second);
         for offset in [1_500_000usize, 17, 900_000, 65_530] {
             stream.seek(std::io::SeekFrom::Start(offset as u64)).await.unwrap();
             let mut out = vec![0; 4096];

@@ -2,7 +2,7 @@ name: LG static ARMv7 experiment
 on:
   push:
     branches: [develop/lg-idle-reopen]
-    paths: ['.github/workflows/lg-musl-candidate.yml']
+    paths: ['src/**', 'vendor/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/lg-musl-candidate.yml']
   workflow_dispatch:
 permissions:
   contents: read

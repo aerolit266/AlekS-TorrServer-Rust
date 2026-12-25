@@ -1,0 +1,11 @@
+# AlekS RustStream — state
+
+Updated: 2026-12-25. Working branch: develop/lg-idle-reopen. Base package version: 0.1.0-r1.28. Independent native Rust streaming server; do not confuse with MatriX/TorrServer.
+
+## Verified source inventory
+Patched librqbit 9.1.0, rolling RAM storage, elastic budget, fair admission, SmartBuffer and planner hook exist. RAM mode is opt-in (elastic); default payload budget 32 MiB when enabled, one slot, minimum 8 MiB. Payload cap is not process RSS. README reports loopback/LAN rolling, seek and idle reopen tests; not independently rerun in this session.
+
+## Open gates
+Native LG ARMv7 package, measured RSS, real 4K endurance, backward seek integrity, cleanup, flash-write audit and install/rollback remain unverified. Main contains packaging and CI files missing from this branch; do not merge blindly. No device deployment performed in this session.
+
+Next: inspect current source and build environment, restore compatible packaging, run regressions and device acceptance tests. See ROADMAP.md and CONTINUE_PLAN.md.

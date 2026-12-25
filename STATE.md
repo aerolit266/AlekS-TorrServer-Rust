@@ -9,3 +9,6 @@ Patched librqbit 9.1.0, rolling RAM storage, elastic budget, fair admission, Sma
 Native LG ARMv7 package, measured RSS, real 4K endurance, backward seek integrity, cleanup, flash-write audit and install/rollback remain unverified. Main contains packaging and CI files missing from this branch; do not merge blindly. No device deployment performed in this session.
 
 Next: inspect current source and build environment, restore compatible packaging, run regressions and device acceptance tests. See ROADMAP.md and CONTINUE_PLAN.md.
+
+## RAM audit
+Factory rejects rolling budgets smaller than four torrent pieces. A 32 MiB cap therefore rejects pieces larger than 8 MiB. Preserve the hard cap; do not silently increase memory. PieceAware RAM is a proposed admission policy, not implemented.

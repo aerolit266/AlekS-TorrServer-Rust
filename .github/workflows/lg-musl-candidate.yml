@@ -18,14 +18,15 @@ jobs:
       - name: Install cross tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-linux-gnueabihf qemu-user
+          sudo apt-get install -y qemu-user
+          cargo install cargo-zigbuild --version 0.19.8 --locked
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
       - name: Build candidate
         env:
-          CC_armv7_unknown_linux_musleabihf: arm-linux-gnueabihf-gcc
-          AR_armv7_unknown_linux_musleabihf: arm-linux-gnueabihf-ar
-          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER: arm-linux-gnueabihf-gcc
           RUSTFLAGS: "-C target-feature=+crt-static"
-        run: cargo build --locked --release --target armv7-unknown-linux-musleabihf --bin aleks-torrserver-rs
+        run: cargo zigbuild --locked --release --target armv7-unknown-linux-musleabihf --bin aleks-torrserver-rs
       - name: Verify static ELF
         run: |
           mkdir -p dist

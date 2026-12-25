@@ -7,3 +7,7 @@ ElasticWindow: source changes committed, regression tests authored but not execu
 2026-12-25: GitHub Actions run 51783246880 completed successfully. cargo test --locked --lib, ram_reopen_idle and ram_variable_bandwidth commands all reported success. Individual test counts and detailed logs not inspected. No physical LG test.
 
 2026-12-25: run 51784052966 logs inspected: library 56 passed, 4 ignored, 0 failed (0.14 s); idle reopen 1 passed (57.22 s); variable bandwidth 1 passed (9.51 s). These are test durations, not playback latency. Run 51784053036 both ARMv7 release builds, ELF report generation and artifact uploads succeeded. No device acceptance.
+
+## Native ABI experiments
+GNU run 51784836323: both builds passed. Soft ABI ELF 16898420 bytes, interpreter /lib/ld-linux.so.3; hardfloat ELF 16717528 bytes, interpreter /lib/ld-linux-armhf.so.3. Both require GLIBC_2.38 symbols. Device compatibility unknown.
+Musl run 51785341297 failed at link: AWS-LC C objects compiled against GNU headers referenced __memcpy_chk, __isoc23_strtol and time64 symbols absent from musl. No ELF or QEMU pass. Preserve this negative result. Commit fba3ed45 switches to Zig 0.14.1 and cargo-zigbuild 0.19.8; run 51786409130 still at toolchain setup at last check. No security features disabled.

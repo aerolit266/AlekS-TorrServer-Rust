@@ -603,7 +603,10 @@ async fn stream_file(
         };
         let mut stream = match api.api_stream(id, file_id).await {
             Ok(stream) => stream,
-            Err(error) => return error_response(StatusCode::CONFLICT, &error.to_string()),
+            Err(error) => {
+                tracing::warn!(error = %error, range_start = start, range_length = length, "stream open failed");
+                return error_response(StatusCode::CONFLICT, &error.to_string());
+            }
         };
         if let Err(error) = stream.seek(std::io::SeekFrom::Start(start)).await {
             return error_response(StatusCode::RANGE_NOT_SATISFIABLE, &error.to_string());

@@ -1,0 +1,52 @@
+name: LG ARMv7 candidates
+on:
+  push:
+    branches: [develop/lg-idle-reopen]
+    paths: ['src/**', 'vendor/**', 'Cargo.*', '.github/workflows/lg-armv7-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cross_linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: armv7-unknown-linux-gnueabi, compiler: arm-linux-gnueabi, label: linux-armv7-softabi-experimental}
+          - {target: armv7-unknown-linux-gnueabihf, compiler: arm-linux-gnueabihf, label: linux-armv7-hardfloat-experimental}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@1.88.0
+        with:
+          targets: ${{ matrix.target }}
+      - name: Cross build
+        env:
+          TARGET: ${{ matrix.target }}
+          COMPILER: ${{ matrix.compiler }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "gcc-$COMPILER" "g++-$COMPILER"
+          key=$(echo "$TARGET" | tr '-' '_')
+          upper=$(echo "$key" | tr '[:lower:]' '[:upper:]')
+          export "CC_$key=$COMPILER-gcc" "CXX_$key=$COMPILER-g++" "AR_$key=$COMPILER-ar"
+          export "CARGO_TARGET_${upper}_LINKER=$COMPILER-gcc"
+          cargo build --release --locked --target "$TARGET" --bin aleks-torrserver-rs
+      - name: Inspect ELF and stage candidate
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p dist
+          cp "target/$TARGET/release/aleks-torrserver-rs" dist/
+          readelf -h -l -A -d dist/aleks-torrserver-rs > dist/ELF.txt
+          readelf --version-info dist/aleks-torrserver-rs > dist/ABI-versions.txt
+          (cd dist && sha256sum aleks-torrserver-rs > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+

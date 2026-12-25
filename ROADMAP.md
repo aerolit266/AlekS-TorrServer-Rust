@@ -8,3 +8,5 @@
 - [ ] Verify no payload writes to flash, bounded memory and session cleanup.
 - [ ] Restore compatible cross-platform CI and packaging without losing RAM changes.
 - [ ] Verify installation, update, uninstall and rollback before release.
+
+- [ ] Add piece-aware admission diagnostics and test piece sizes 2–32 MiB against explicit memory caps.

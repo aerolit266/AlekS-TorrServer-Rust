@@ -178,8 +178,8 @@ impl StorageFactory for Factory {
         storage.rolling = self.rolling;
         storage.padding = m.file_infos.iter().map(|f| f.attrs.padding).collect();
         if let Some((pool, minimum)) = &self.elastic {
-            ensure!(*minimum as u64 >= 4 * u64::from(m.lengths().default_piece_length()),
-                "elastic minimum must hold at least four pieces");
+            ensure!(pool.window_quota_blocks() as u64 * BLOCK as u64 >= 4 * u64::from(m.lengths().default_piece_length()),
+                "elastic guaranteed quota must hold at least four pieces");
             storage.pause_target = Some(*minimum as u64);
             let client = pool.register().map_err(|e| anyhow::anyhow!("elastic admission: {:?}", e))?;
             storage.fair_owner = self.fair.as_ref().map(|queue| queue.owner(client.clone()));

@@ -21,3 +21,5 @@ RAM validation run 51783246880, commit 11071aab: job success; locked library tes
 
 ## ARMv7 candidate validation
 Commit 83c14f09: run 51784053036 built both GNU ARMv7 ABI variants and uploaded ELF/ABI reports and checksums. Soft ABI ZIP 6622325 bytes, hardfloat ZIP 6650382 bytes. RAM run 51784052966: 58 passed, zero failed, four ignored. Device ABI and RSS still unverified; no native IPK or deployment.
+
+2026-12-25: static ARMv7 musl candidate run 51786409130 succeeded (Zig 0.14.1, Rust 1.88); ELF checks rejected dynamic dependencies, QEMU HTTP /health/live passed. Artifact 17849376407. Owner extracted binary on Windows: 11517024 bytes; SHA256SUMS comparison returned True. RAM regression run 51786408992 succeeded. Native webOS IPK and physical TV acceptance remain pending; 32 MiB payload budget is not total RSS.

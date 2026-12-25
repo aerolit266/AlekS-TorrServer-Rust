@@ -11,3 +11,5 @@ ElasticWindow: source changes committed, regression tests authored but not execu
 ## Native ABI experiments
 GNU run 51784836323: both builds passed. Soft ABI ELF 16898420 bytes, interpreter /lib/ld-linux.so.3; hardfloat ELF 16717528 bytes, interpreter /lib/ld-linux-armhf.so.3. Both require GLIBC_2.38 symbols. Device compatibility unknown.
 Musl run 51785341297 failed at link: AWS-LC C objects compiled against GNU headers referenced __memcpy_chk, __isoc23_strtol and time64 symbols absent from musl. No ELF or QEMU pass. Preserve this negative result. Commit fba3ed45 switches to Zig 0.14.1 and cargo-zigbuild 0.19.8; run 51786409130 still at toolchain setup at last check. No security features disabled.
+
+2026-12-25: static ARMv7 musl candidate run 51786409130 succeeded (Zig 0.14.1, Rust 1.88); ELF checks rejected dynamic dependencies, QEMU HTTP /health/live passed. Artifact 17849376407. Owner extracted binary on Windows: 11517024 bytes; SHA256SUMS comparison returned True. RAM regression run 51786408992 succeeded. Native webOS IPK and physical TV acceptance remain pending; 32 MiB payload budget is not total RSS.

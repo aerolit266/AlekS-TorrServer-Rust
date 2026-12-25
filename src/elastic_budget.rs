@@ -55,6 +55,10 @@ impl ElasticBudget {
     pub(crate) fn notify_waiters(&self) {
         self.0.wake.send_modify(|n| *n = n.wrapping_add(1));
     }
+    /// Guaranteed capacity for a sole slot; otherwise retain the protected floor.
+    pub(crate) fn window_quota_blocks(&self) -> usize {
+        if self.0.state.lock().unwrap().used.len() == 1 { self.0.capacity } else { self.0.floor }
+    }
     pub fn deferrals(&self) -> usize { self.0.deferrals.load(Ordering::Relaxed) }
     pub fn used(&self) -> usize {
         self.0.state.lock().unwrap().used.iter().sum()
@@ -121,6 +125,10 @@ impl Drop for Lease {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn window_quota_preserves_multi_slot_floor() {
+        assert_eq!(ElasticBudget::new(32, 1, 8).unwrap().window_quota_blocks(), 32);
+        assert_eq!(ElasticBudget::new(32, 2, 8).unwrap().window_quota_blocks(), 8);
+    }
     #[test] fn borrowing_preserves_future_minimum() {
         let pool = ElasticBudget::new(100, 3, 20).unwrap();
         let a = pool.register().unwrap();

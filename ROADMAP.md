@@ -10,3 +10,5 @@
 - [ ] Verify installation, update, uninstall and rollback before release.
 
 - [ ] Add piece-aware admission diagnostics and test piece sizes 2–32 MiB against explicit memory caps.
+
+- [ ] Compile and validate ElasticWindow commits ea005c39 / ecb50bf3; test single-slot and multi-slot memory pressure, seek and cleanup.

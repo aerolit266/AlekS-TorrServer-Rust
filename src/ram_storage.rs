@@ -193,7 +193,8 @@ impl StorageFactory for Factory {
             let piece = u64::from(m.lengths().default_piece_length());
             ensure!(piece > 0 && piece % BLOCK as u64 == 0, "rolling pieces must align to RAM blocks");
             ensure!(self.budget.cap as u64 >= 4 * piece,
-                "rolling RAM budget must hold at least four pieces");
+                "rolling RAM budget insufficient: configured {} bytes, piece {} bytes, required at least {} bytes (four pieces)",
+                self.budget.cap, piece, 4 * piece);
             // Leave room for boundary pieces and delayed retirement within the
             // guaranteed quota, even when other elastic clients are active.
             let quota = self.elastic.as_ref().map(|(_, minimum)| *minimum as u64)

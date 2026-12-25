@@ -10,3 +10,5 @@
 Do not treat a build, source inspection or skipped test as a functional pass.
 
 CI baseline passed (run 51783246880). Next inspect native ARMv7 packaging and target ABI; retain existing remote launcher separately. Do not publish before device acceptance.
+
+ARMv7 candidates built successfully (51784053036). Next obtain actual ELF dependency requirements and target ABI evidence, then select compatible binary and build native IPK. Keep 32 MiB payload cap explicit and loopback binding; verify session cleanup and flash writes before release.

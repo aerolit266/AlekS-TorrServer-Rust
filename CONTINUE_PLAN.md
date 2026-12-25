@@ -8,3 +8,5 @@
 6. Record measurements, failures and next action in project documentation.
 
 Do not treat a build, source inspection or skipped test as a functional pass.
+
+CI baseline passed (run 51783246880). Next inspect native ARMv7 packaging and target ABI; retain existing remote launcher separately. Do not publish before device acceptance.

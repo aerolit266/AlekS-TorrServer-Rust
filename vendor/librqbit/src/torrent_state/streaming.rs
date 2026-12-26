@@ -422,7 +422,7 @@ impl AsyncSeek for FileStream {
         self.pending_permit = None;
         self.as_mut().set_position(map_io_err!(new_pos.try_into())?);
         if let Some(live) = self.torrent.live() {
-            if live.rolling_window_bytes().is_some() { live.cancel_pending_reservations(); }
+            if live.rolling_window_bytes().is_some() { live.prune_pending_reservations(); }
         }
         debug!(stream_id = self.stream_id, position = self.position, "seek");
         Ok(())
@@ -442,7 +442,7 @@ impl Drop for FileStream {
         if removed.is_some() {
             if let Some(live) = self.torrent.live() {
                 if live.rolling_window_bytes().is_some() {
-                    live.cancel_pending_reservations();
+                    live.prune_pending_reservations();
                     live.retire_outside_rolling_window();
                     live.notify_stream_window_changed();
                 }
